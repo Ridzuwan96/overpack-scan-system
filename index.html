@@ -5,9 +5,6 @@
     <title>Overpack Scan System</title>
 
     <link rel="icon" type="image/png" href="favicon.png">
-</head>
-<meta charset="UTF-8">
-<title> Overpack Scan System</title>
 
 <style>
 
@@ -1627,7 +1624,22 @@ function parseScanDate(dateStr){
     return new Date(year, month - 1, day);
 }
 
+function formatDateDDMMYYYY(dateStr){
 
+    if(!dateStr) return "-";
+
+    let parts = dateStr.split("-");
+
+    if(parts.length !== 3){
+        return dateStr;
+    }
+
+    return (
+        parts[2] + "/" +
+        parts[1] + "/" +
+        parts[0]
+    );
+}
 function buildDNSummary() {
 
 
@@ -1822,7 +1834,10 @@ else{
 
 }
 row.insertCell(4).innerHTML =
-dnMap[dn].planDate || "-";
+formatDateDDMMYYYY(
+    dnMap[dn].planDate
+);
+
 
 row.insertCell(5).innerHTML =
 dnMap[dn].date;
