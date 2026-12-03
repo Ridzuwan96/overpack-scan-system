@@ -663,14 +663,24 @@ margin-top:5px;">
     <h3>📦 DELIVERY PLAN</h3>
 
 <button
-    id="loadReportBtn"
-    onclick="
-    document.getElementById(
-        'planFile'
-    ).click();
+ id="loadReportBtn"
+ onclick="
+ document.getElementById(
+ 'planFile'
+ ).click();
 ">
-    📂 LOAD REPORT
+ 📂 LOAD REPORT
 </button>
+
+<div
+ id="lastUploadTime"
+ style="
+ margin-top:8px;
+ font-size:12px;
+ color:#666;
+ ">
+ No report uploaded
+</div>
 <hr>
 
 <h4
@@ -1127,24 +1137,57 @@ function changeType(){
         .style.display="none";
 
     }
-    else{
 
-        document.getElementById("scanTitle")
-        .innerHTML="ALIBABA/GOOGLE";
+ else{
 
-        document.getElementById("vipBox")
-        .style.display="none";
+ document.getElementById("scanTitle")
+ .innerHTML="ALIBABA/GOOGLE";
 
-        document.getElementById("aliBox")
-        .style.display="block";
+ document.getElementById("vipBox")
+ .style.display="none";
 
-        document.getElementById("vipTableBox")
-        .style.display="none";
+ document.getElementById("aliBox")
+ .style.display="block";
 
-        document.getElementById("aliTableBox")
-        .style.display="block";
+ document.getElementById("vipTableBox")
+ .style.display="none";
 
-    }
+ document.getElementById("aliTableBox")
+ .style.display="block";
+
+ }
+
+ let customerSelect =
+ document.getElementById("customer");
+
+ customerSelect.innerHTML = "";
+
+ customerSelect.add(
+  new Option("-- Select Customer --","")
+ );
+
+ if(type === "vip"){
+
+  customerSelect.add(
+   new Option("BYTEDANCE","BYTEDANCE")
+  );
+
+  customerSelect.add(
+   new Option("AMAZON","AMAZON")
+  );
+
+ }
+ else{
+
+  customerSelect.add(
+   new Option("ALIBABA","ALIBABA")
+  );
+
+  customerSelect.add(
+   new Option("GOOGLE","GOOGLE")
+  );
+
+ }
 
 }
 
@@ -1197,6 +1240,18 @@ if(dn === ""){
         let ibox =
         document.getElementById("vipIbox")
         .value.trim();
+        if(
+ customer === "BYTEDANCE" &&
+ ibox.toUpperCase().startsWith("B")
+){
+
+ ibox = ibox.substring(1);
+
+ document.getElementById(
+  "vipIbox"
+ ).value = ibox;
+
+}
 
         let cp =
         document.getElementById("vipCp")
@@ -2125,6 +2180,23 @@ document.getElementById("dn")
 .value
 .trim()
 .replace(/^0+/, "");
+
+if(!completedDN){
+
+ alert("Please Enter DN");
+
+ return;
+
+}
+
+if(
+ !confirm(
+  "Complete DN?\n\nDN : " +
+  completedDN
+ )
+){
+ return;
+}
 
 plannedDelivery.forEach(async item => {
 
@@ -3290,10 +3362,24 @@ await window.loadPlannedDelivery();
 
     startRealtimeHistory();
 
-    changeType();
+changeType();
 
-    updateSummary();
+let lastUpload =
+localStorage.getItem(
+ "lastUploadTime"
+);
 
+if(lastUpload){
+
+ document.getElementById(
+  "lastUploadTime"
+ ).innerHTML =
+ "Last Upload : " +
+ lastUpload;
+
+}
+
+updateSummary();
 }
 
 
@@ -3450,10 +3536,33 @@ existingMap[dn];
 
 let currentStatus = "PENDING";
 
+const alreadyScanned =
+Array.from(
+ document.querySelectorAll(
+  "#vipHistory tbody tr, #aliHistory tbody tr"
+ )
+).some(r =>
+ r.cells[3].innerText.trim() === dn
+);
+
 if(existing){
 
-    currentStatus =
-    existing.status;
+ currentStatus = existing.status;
+
+ if(
+   alreadyScanned &&
+   currentStatus === "PENDING"
+ ){
+   currentStatus = "COMPLETE";
+   existing.status = "COMPLETE";
+ }
+
+}
+else{
+
+ if(alreadyScanned){
+   currentStatus = "COMPLETE";
+ }
 
 }
 
@@ -3509,7 +3618,18 @@ window.setDoc(
 
 });
 
+let now =
+new Date().toLocaleString("en-GB");
 
+document.getElementById(
+ "lastUploadTime"
+).innerHTML =
+"Last Upload : " + now;
+
+localStorage.setItem(
+ "lastUploadTime",
+ now
+);
 alert(
     plannedDelivery.length +
     " Delivery Loaded"
@@ -3617,26 +3737,18 @@ if(item.status === "CANCELLED"){
 
 if(item.status === "COMPLETE"){
 
-    if(item.planDate === today){
+    if(item.planDate >= today){
 
         completedList.innerHTML += `
-
         <div class="pendingItem">
-
-            ✅ ${displayDate}
-            |
-            ${shortCustomer}
-            |
-            ${item.dn}
-
+        ✅ ${displayDate}
+        | ${shortCustomer}
+        | ${item.dn}
         </div>
-
         `;
-
     }
 
     return;
-
 }
 
 let html = `
@@ -3682,10 +3794,11 @@ plannedDelivery.filter(
 ).length;
 
 let completedCount =
+
 plannedDelivery.filter(
-    x =>
-        x.status === "COMPLETE" &&
-        x.planDate === today
+ x =>
+ x.status === "COMPLETE" &&
+ x.planDate >= today
 ).length;
 
 let cancelledCount =
