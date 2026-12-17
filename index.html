@@ -1374,6 +1374,11 @@ plannedDelivery.find(
     .trim()
     .replace(/^0+/,"")
 );
+
+         document.getElementById("vipIbox").value = "";
+        document.getElementById("vipCp").value = "";
+
+        document.getElementById("vipIbox").focus();
 const docRef = await addDoc(
     
     collection(db, "scanHistory"),
@@ -1396,10 +1401,7 @@ row.setAttribute(
     "data-id",
     docRef.id
 );
-        document.getElementById("vipIbox").value = "";
-        document.getElementById("vipCp").value = "";
-
-        document.getElementById("vipIbox").focus();
+       
 
         saveToLocalStorage();
         updateSummary();
@@ -1605,7 +1607,11 @@ plannedDelivery.find(
     .trim()
     .replace(/^0+/,"")
 );
+ document.getElementById("aliIbox").value = "";
+        document.getElementById("aliIboxCp").value = "";
+        document.getElementById("aliCp").value = "";
 
+        document.getElementById("aliIbox").focus();
 const docRef = await addDoc(
     collection(db, "scanHistory"),
     {
@@ -1628,11 +1634,7 @@ row.setAttribute(
     "data-id",
     docRef.id
 );
-        document.getElementById("aliIbox").value = "";
-        document.getElementById("aliIboxCp").value = "";
-        document.getElementById("aliCp").value = "";
-
-        document.getElementById("aliIbox").focus();
+       
 
         saveToLocalStorage();
         updateSummary();
