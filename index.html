@@ -416,6 +416,26 @@ th,td{
     border-bottom:1px solid #eee;
 
 }
+/* DN SUMMARY CHECKBOX COLUMN */
+
+#dnSummary th:first-child,
+#dnSummary td:first-child {
+    width: 60px;
+    min-width: 60px;
+    max-width: 60px;
+    text-align: center;
+    padding: 5px;
+}
+
+#dnSummary .dnCheckbox {
+    width: 18px;
+    height: 18px;
+    margin: 0;
+    cursor: pointer;
+}
+#dnSummary {
+    table-layout: auto;
+}
 
 </style>
 
@@ -907,13 +927,33 @@ margin-top:5px;">
 <button onclick="exportScanReport()">
     📥 DOWNLOAD REPORT
 </button>
+<button onclick="selectAllDN()">
+    ☑ SELECT ALL
+</button>
 
+<button onclick="clearDNSelection()">
+    ☐ CLEAR SELECTION
+</button>
+
+<button
+    id="deleteSelectedBtn"
+    onclick="deleteSelectedDN()"
+        style="
+        background:#D40511;
+        color:white;
+        border:none;
+        font-weight:bold;
+        border-radius:5px;
+    ">
+    🗑 DELETE SELECTED DN (0)
+</button>
 </div>
 
 <table id="dnSummary">
 
 <thead>
 <tr>
+    <th>SELECT</th>
     <th>DN</th>
     <th>Customer</th>
     <th>Total Box</th>
@@ -1699,6 +1739,14 @@ function formatDateDDMMYYYY(dateStr){
 }
 function buildDNSummary() {
 
+// Simpan DN yang sedang dipilih
+const selectedDNBeforeRefresh = new Set(
+    Array.from(
+        document.querySelectorAll(
+            "#dnSummary .dnCheckbox:checked"
+        )
+    ).map(cb => cb.value)
+);
 
             let fromDate =
         document.getElementById("fromDate")?.value;
@@ -1801,29 +1849,58 @@ else{
 
     });
 
-let filteredDNs =
+// =====================================
+// FILTER BY PLAN DATE / LAST SCAN DATE
+// =====================================
 
-Object.keys(dnMap)
+let filteredDNs = Object.keys(dnMap).filter(dn => {
 
-.filter(dn => {
+    let planDate = dnMap[dn].planDate || "";
 
-    let planDate =
-    dnMap[dn].planDate || "";
+    let lastScanDate = dnMap[dn].latestDate;
 
-    if(fromDate && planDate){
+    let filterDate = "";
 
-        if(planDate < fromDate){
-            return false;
-        }
+    // Priority 1: Plan Date
+    if(planDate){
+
+        filterDate = planDate;
 
     }
 
-    if(toDate && planDate){
+    // Priority 2: Last Scan Date
+    else if(
+        lastScanDate instanceof Date &&
+        !isNaN(lastScanDate.getTime())
+    ){
 
-        if(planDate > toDate){
-            return false;
-        }
+        let year = lastScanDate.getFullYear();
 
+        let month = String(
+            lastScanDate.getMonth() + 1
+        ).padStart(2, "0");
+
+        let day = String(
+            lastScanDate.getDate()
+        ).padStart(2, "0");
+
+        filterDate =
+        year + "-" + month + "-" + day;
+
+    }
+
+    // Kalau tiada tarikh, jangan masukkan
+    // apabila filter aktif
+    if((fromDate || toDate) && !filterDate){
+        return false;
+    }
+
+    if(fromDate && filterDate < fromDate){
+        return false;
+    }
+
+    if(toDate && filterDate > toDate){
+        return false;
     }
 
     return true;
@@ -1838,11 +1915,35 @@ filteredDNs
 
 .forEach(dn => {
 
-        let row =
-        tbody.insertRow();
+    let row =
+    tbody.insertRow();
 
-        let dnCell =
-        row.insertCell(0);
+    // Checkbox untuk pilih DN
+    let selectCell =
+    row.insertCell(0);
+
+    let checkbox =
+    document.createElement("input");
+
+    checkbox.type = "checkbox";
+    checkbox.className = "dnCheckbox";
+    checkbox.value = dn;
+
+    checkbox.checked = selectedDNBeforeRefresh.has(dn);
+
+    checkbox.addEventListener(
+    "change",
+    updateSelectedDNCount
+);
+    checkbox.style.width = "18px";
+    checkbox.style.height = "18px";
+    checkbox.style.cursor = "pointer";
+
+    selectCell.appendChild(checkbox);
+
+    // DN column
+    let dnCell =
+    row.insertCell(1);
 
         let link =
         document.createElement("a");
@@ -1861,14 +1962,14 @@ filteredDNs
 
         dnCell.appendChild(link);
 
-        row.insertCell(1).innerHTML =
-        dnMap[dn].customer;
+row.insertCell(2).innerHTML =
+dnMap[dn].customer;
 
-        row.insertCell(2).innerHTML =
-        dnMap[dn].total;
+row.insertCell(3).innerHTML =
+dnMap[dn].total;
 
-        let errorCell =
-        row.insertCell(3);
+let errorCell =
+row.insertCell(4);
 
         errorCell.innerHTML =
         dnMap[dn].error;
@@ -1890,15 +1991,13 @@ else{
     "#F8FFF8";
 
 }
-row.insertCell(4).innerHTML =
+row.insertCell(5).innerHTML =
 formatDateDDMMYYYY(
     dnMap[dn].planDate
 );
 
-
-row.insertCell(5).innerHTML =
+row.insertCell(6).innerHTML =
 dnMap[dn].date;
-
     });
 
 let totalDN =
@@ -1943,6 +2042,7 @@ document.getElementById(
 ).innerText =
 accuracy + "%";
 
+updateSelectedDNCount();
 }
 
 function showDNDetail(dn){
@@ -2399,20 +2499,353 @@ function showHistory(){
 
 }
 
+// =====================================
+// RESET ALL HISTORY FILTER
+// =====================================
+
 function clearDateFilter(){
 
+    // Reset From Date
     document.getElementById(
         "fromDate"
     ).value = "";
 
+    // Reset To Date
     document.getElementById(
         "toDate"
     ).value = "";
 
+    // Reset Customer
+    document.getElementById(
+        "filterCustomer"
+    ).value = "";
+
+    // Reset Search DN
+    document.getElementById(
+        "searchDN"
+    ).value = "";
+
+    // Refresh DN Summary
+    clearDNSelection();
     buildDNSummary();
 
 }
+// ==============================
+// SELECT ALL DN
+// ==============================
 
+function selectAllDN(){
+
+    document.querySelectorAll(
+        "#dnSummary .dnCheckbox"
+    ).forEach(checkbox => {
+
+        checkbox.checked = true;
+
+    });
+updateSelectedDNCount();
+}
+
+
+// ==============================
+// CLEAR DN SELECTION
+// ==============================
+
+function clearDNSelection(){
+
+    document.querySelectorAll(
+        "#dnSummary .dnCheckbox"
+    ).forEach(checkbox => {
+
+        checkbox.checked = false;
+
+    });
+
+}
+// ======================================
+// DELETE MULTIPLE DN FROM FIREBASE
+// ======================================
+
+let isDeletingDN = false;
+
+async function deleteSelectedDN(){
+
+    if(isDeletingDN) return;
+
+    const selectedDNs = Array.from(
+        document.querySelectorAll(
+            "#dnSummary .dnCheckbox:checked"
+        )
+    ).map(cb => cb.value.trim());
+
+    if(selectedDNs.length === 0){
+        alert("Please select at least one DN");
+        return;
+    }
+
+    const selectedSet = new Set(selectedDNs);
+    // Simpan pilihan DN sebelum proses deletion
+const deletionTargetDNs = [...selectedSet];
+    
+
+    const confirmed = confirm(
+        "DELETE SELECTED DN?\n\n" +
+"Total DN: " + deletionTargetDNs.length +
+        "\n\nAll scan records under these DN " +
+        "will be permanently deleted.\n\n" +
+        "Continue?"
+    );
+
+if(!confirmed) return;
+
+// ======================================
+// SECOND CONFIRMATION
+// ======================================
+
+const verifyDelete = prompt(
+    "⚠️ FINAL CONFIRMATION\n\n" +
+    "You are about to permanently delete " +
+    selectedDNs.length +
+    " DN(s).\n\n" +
+    "Type DELETE to confirm:"
+);
+
+if(verifyDelete !== "DELETE"){
+
+    alert(
+        "Deletion Cancelled.\n\n" +
+        "No records were deleted."
+    );
+
+    return;
+}
+
+isDeletingDN = true;
+
+    const deleteButton = document.querySelector(
+        'button[onclick="deleteSelectedDN()"]'
+    );
+
+    if(deleteButton) deleteButton.disabled = true;
+
+    try{
+
+        const snapshot = await window.getDocs(
+            window.collection(
+                window.db,
+                "scanHistory"
+            )
+        );
+
+        const records = [];
+
+        snapshot.forEach(record => {
+
+            const data = record.data();
+
+            const dn = String(
+                data.dn || ""
+            ).trim().replace(/^0+/, "");
+
+            if(selectedSet.has(dn)){
+                records.push({
+                    id: record.id,
+                    ...data
+                });
+            }
+
+        });
+
+        if(records.length === 0){
+            alert("No scan records found for selected DN");
+            return;
+        }
+
+        // Firestore batch limit: maximum 500 writes.
+        // Each record uses 2 writes:
+        // 1 audit log + 1 deletion.
+        // Use 200 records per batch.
+
+        const batchSize = 200;
+
+        let deletedCount = 0;
+
+        for(
+            let i = 0;
+            i < records.length;
+            i += batchSize
+        ){
+
+            const batch = window.writeBatch(
+                window.db
+            );
+
+            const chunk = records.slice(
+                i,
+                i + batchSize
+            );
+
+            chunk.forEach(record => {
+
+                const auditRef = window.doc(
+                    window.collection(
+                        window.db,
+                        "auditLog"
+                    )
+                );
+
+                batch.set(auditRef, {
+
+                    action: "DELETE_DN",
+
+                    user: currentUser,
+
+                    shift: currentShift,
+
+                    dn: String(record.dn || ""),
+
+                    ibox: record.ibox || "",
+
+                    deletedAt:
+                    new Date().toLocaleString("en-GB")
+
+                });
+
+                batch.delete(
+                    window.doc(
+                        window.db,
+                        "scanHistory",
+                        record.id
+                    )
+                );
+
+            });
+
+            await batch.commit();
+
+            deletedCount += chunk.length;
+
+        }
+        // ======================================
+// CLEAR DELETED DN FROM CURRENT TABLE
+// ======================================
+
+[
+    "#vipTable tbody",
+    "#aliTable tbody"
+].forEach(tableSelector => {
+
+    const tbody =
+    document.querySelector(tableSelector);
+
+    Array.from(tbody.rows).forEach(row => {
+
+        const rowDN =
+        row.cells[2].innerText
+        .trim()
+        .replace(/^0+/, "");
+
+        if(selectedSet.has(rowDN)){
+
+            row.remove();
+
+        }
+
+    });
+
+});
+
+// Update current scan summary
+updateSummary();
+
+// Update local storage
+saveToLocalStorage();
+        selectedDN = "";
+
+        document.getElementById(
+            "dnDetailBox"
+        ).style.display = "none";
+
+        alert(
+            "DELETE SUCCESSFUL!\n\n" +
+            "Total DN Selected: " +
+            selectedDNs.length +
+            "\nScan Records Deleted: " +
+            deletedCount
+        );
+
+    }
+    catch(error){
+
+        console.error(
+            "Delete selected DN failed:",
+            error
+        );
+
+        alert(
+            "Delete failed or partially completed.\n" +
+            "Please refresh history before retrying.\n\n" +
+            error.message
+        );
+
+    }
+finally{
+
+    try{
+
+        // Refresh latest Firebase history
+        await loadFirebaseHistory();
+
+        // Update DN Summary
+        buildDNSummary();
+
+        // Update selected counter
+        updateSelectedDNCount();
+
+    }
+    catch(refreshError){
+
+        console.error(
+            "History refresh failed:",
+            refreshError
+        );
+
+        alert(
+            "History refresh failed.\n" +
+            "Please reload the page."
+        );
+
+    }
+    finally{
+
+        // Always unlock delete function
+        isDeletingDN = false;
+
+        if(deleteButton){
+            deleteButton.disabled = false;
+        }
+
+    }
+
+}
+updateSelectedDNCount();
+}
+
+// UPDATE SELECTED DN COUNTER
+
+function updateSelectedDNCount(){
+
+    const count =
+    document.querySelectorAll(
+        "#dnSummary .dnCheckbox:checked"
+    ).length;
+
+    document.getElementById(
+        "deleteSelectedBtn"
+    ).textContent =
+    "🗑 DELETE SELECTED DN (" + count + ")";
+
+}
 function exportVipExcel(){
 
     let fromDate =
@@ -2717,10 +3150,6 @@ function exportScanReport(){
     let toDate =
     document.getElementById("toDate").value;
 
-    if(!fromDate || !toDate){
-        alert("Please select From Date & To Date");
-        return;
-    }
 
     let workbook =
     XLSX.utils.book_new();
@@ -2739,9 +3168,9 @@ document
 )
 .forEach(row => {
 
-    allowedDN.push(
-        row.cells[0].innerText.trim()
-    );
+allowedDN.push(
+    row.cells[1].innerText.trim()
+);
 
 });
 
@@ -2833,14 +3262,20 @@ if(
     .forEach(row => {
 
 dnSummaryData.push({
-    DN: row.cells[0].innerText,
-    Customer: row.cells[1].innerText,
-    Total_Box: row.cells[2].innerText,
-    Error: row.cells[3].innerText,
-    Plan_Date: row.cells[4].innerText,
-    Last_Scan_Date: row.cells[5].innerText
-});
 
+    DN: row.cells[1].innerText,
+
+    Customer: row.cells[2].innerText,
+
+    Total_Box: row.cells[3].innerText,
+
+    Error: row.cells[4].innerText,
+
+    Plan_Date: row.cells[5].innerText,
+
+    Last_Scan_Date: row.cells[6].innerText
+
+});
     });
 
     let summarySheet =
@@ -2892,10 +3327,24 @@ XLSX.utils.book_append_sheet(
 );
 
 
-    XLSX.writeFile(
-        workbook,
-        `Overpack_Report_${fromDate}_to_${toDate}.xlsx`
-    );
+let customerFilter =
+document.getElementById("filterCustomer").value
+|| "ALL_CUSTOMER";
+
+let dateFrom = fromDate || "ALL";
+
+let dateTo = toDate || "ALL";
+
+let fileName =
+    "Overpack_Report_" +
+    customerFilter + "_" +
+    dateFrom + "_to_" +
+    dateTo + ".xlsx";
+
+XLSX.writeFile(
+    workbook,
+    fileName
+);
 
 }
 
@@ -3097,12 +3546,19 @@ if(d.type === "ALI") {
 
         });
 
-        buildDNSummary();
-        if(
-    selectedDN &&
-    document.getElementById("historyPage").style.display !== "none"
-){
-    showDNDetail(selectedDN);
+// Refresh DN Summary selepas Firebase update
+
+if(!isDeletingDN){
+
+    buildDNSummary();
+
+    if(
+        selectedDN &&
+        document.getElementById("historyPage").style.display !== "none"
+    ){
+        showDNDetail(selectedDN);
+    }
+
 }
 
     });
@@ -3404,6 +3860,7 @@ import {
   onSnapshot,
   deleteDoc,
   doc,
+  writeBatch,
     updateDoc,
     setDoc
 }
@@ -3439,7 +3896,7 @@ window.deleteDoc = deleteDoc;
 window.doc = doc;
 window.updateDoc = updateDoc;
 window.setDoc = setDoc;
-
+window.writeBatch = writeBatch;
 
 
 
